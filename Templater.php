@@ -107,7 +107,7 @@ class Templater extends AbstractExternalModule
                 # Try to detect if the url is a local php page so we can add it to the zip file later
                 # https://regex101.com/r/qqAui7/1
                 preg_match($link_regex, $url, $matches);
-                if (!empty($matches[1])) $link_pages[] = $matches[1];
+                if (!empty($matches[1]) && strpos($matches[1], '..') === false && strpos($matches[1], '\\') === false) $link_pages[] = $matches[1];
             } else {
                 $done = true;
             }
@@ -147,7 +147,11 @@ class Templater extends AbstractExternalModule
         $zip = new ZipArchive();
         $file = tempnam(EDOC_PATH, "");
         $zip->open($file, ZipArchive::CREATE);
-        $zip->addFromString($data['className'] . '.php', $classFile);
+        $safeClassName = preg_replace('/[^A-Za-z0-9_]/', '', (string) $data['className']);
+        if ($safeClassName === '') {
+            $safeClassName = 'Module';
+        }
+        $zip->addFromString($safeClassName . '.php', $classFile);
         $zip->addFromString('config.json', $configFile);
         $zip->addFromString('README.md', $readmeFile);
 
@@ -163,10 +167,12 @@ class Templater extends AbstractExternalModule
 
         # add LICENSE?
         if (isset($_POST['includeLicense']) and isset($_POST['licenseText'])) {
-            $licenseText = htmlspecialchars($_POST['licenseText'], ENT_QUOTES);
-            $licenseText = str_replace(['<YEAR>', '<INSTITUTION>'], [ "{{ Year }}", "{{ orgName }}"], $licenseText);
-            $twigTemplate = twig_template_from_string($twig, $licenseText);
-            $license = $twigTemplate->render($data);
+            $licenseText = htmlspecialchars((string) $_POST['licenseText'], ENT_QUOTES);
+            $license = str_replace(
+                ['<YEAR>', '<INSTITUTION>'],
+                [htmlspecialchars((string) $data['Year'], ENT_QUOTES), htmlspecialchars((string) $data['orgName'], ENT_QUOTES)],
+                $licenseText
+            );
             $zip->addFromString('LICENSE', $license);
         }
 
@@ -189,8 +195,12 @@ class Templater extends AbstractExternalModule
         }
 
         $zip->close();
-        $zipFileName = $data['dirName'] . '.zip';
-        header("Content-disposition: attachment; filename=$zipFileName");
+        $safeDirName = preg_replace('/[^A-Za-z0-9._-]/', '_', basename((string) $data['dirName']));
+        if ($safeDirName === '' || $safeDirName === '.' || $safeDirName === '..') {
+            $safeDirName = 'external_module';
+        }
+        $zipFileName = $safeDirName . '.zip';
+        header("Content-disposition: attachment; filename=\"$zipFileName\"");
         header('Content-type: application/zip');
         header('Content-transfer-encoding: binary');
         header("Content-length: " . filesize($file));
