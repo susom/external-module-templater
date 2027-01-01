@@ -2,7 +2,6 @@
 
 namespace RedcapConHack\Templater;
 use ExternalModules\ExternalModules;
-use Twig\Extension\StringLoaderExtension;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 /** @var Templater $module */
@@ -11,7 +10,6 @@ require_once(__DIR__ . "/vendor/autoload.php");
 
 $loader = new FilesystemLoader(__DIR__ . "/templates/");
 $twig = new Environment($loader);
-$twig->addExtension(new StringLoaderExtension());
 
 if ($_POST) {
     $user_cache=[];
